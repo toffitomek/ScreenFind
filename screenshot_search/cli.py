@@ -21,6 +21,8 @@ def main() -> None:
     parser.add_argument("--port", type=int, default=None, help="Web server port (default: 5123)")
     parser.add_argument("--limit", type=int, default=None, help="Max results (default: 50)")
     parser.add_argument("--no-open", action="store_true", help="Don't open browser when starting --serve")
+    parser.add_argument("--sort", choices=["newest", "oldest", "relevance"], default="newest",
+                        help="Result order (default: newest first)")
     parser.add_argument("--json", action="store_true", help="Output results as JSON")
 
     args = parser.parse_args()
@@ -98,7 +100,7 @@ def main() -> None:
         limit = args.limit or config.get("default_result_limit", 50)
 
         try:
-            result = indexer.search(args.query, limit=limit)
+            result = indexer.search(args.query, limit=limit, sort=args.sort)
         except ValueError as exc:
             print(f"Query error: {exc}", file=sys.stderr)
             sys.exit(1)

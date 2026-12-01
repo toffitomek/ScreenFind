@@ -146,11 +146,23 @@ The frontend rewrites what you type into safe FTS5 syntax:
 | `"power supply"` | unchanged | exact phrase |
 | `jane.doe@example.com` | `"jane doe example com*"` | `.@/-` split into words |
 
-Typing `AND`/`OR`/`NOT`, quotes, `*`, `^` or parentheses switches to advanced mode, which passes the input straight through. Results are always **newest first**.
+Typing `AND`/`OR`/`NOT`, quotes, `*`, `^` or parentheses switches to advanced mode, which passes the input straight through. Results are **newest first** by default; see [Sorting](#sorting).
 
 ### Folder filter
 
 With two or more watched folders, a **Folders** bar appears under the search box: **All folders** plus one button per folder. Each shows how many screenshots match the current search in that folder. Click a button, or press `F` / `⇧F`, to switch. The choice is remembered. In "All folders", every result shows a small folder badge, and the preview shows the folder too. Folder names are the folder's base name; when two folders share a name, they're shown as `parent/name`.
+
+### Sorting
+
+The **Sort** buttons on the right of the bar under the search box change the result order:
+
+| Option | Order |
+|---|---|
+| **Newest** (default) | file modification date, newest first |
+| **Oldest** | file modification date, oldest first |
+| **Best match** | SQLite FTS5 BM25 relevance (more and rarer matching words rank higher), newest first among equals. Only available while searching; the empty-query "most recent" list always uses the date |
+
+Click a button, or press `S` / `⇧S`, to switch. The choice is remembered between visits.
 
 ### Watched folders (⚙ Settings)
 
@@ -178,6 +190,7 @@ Jobs run one at a time; others show "Queued". The panel refreshes every 2 s whil
 | `C` | copy the image to the clipboard |
 | `Del` / `Backspace` | move the file to the Trash and remove it from the index |
 | `F` / `⇧F` | next / previous folder filter |
+| `S` / `⇧S` | next / previous sort order (Newest, Oldest, Best match) |
 | `H` | toggle in-image highlights |
 | `T` | cycle the 7 colour themes (or click a colour dot) |
 | `/` | jump to search · `Esc` clear / close · `?` help |
@@ -256,7 +269,7 @@ All endpoints are on `http://localhost:5123`. There is no authentication; the se
 
 | Method | Path | Returns |
 |---|---|---|
-| GET | `/api/search?q=&limit=50&offset=0&folder=` | `{query, total, all_total, folders[{path,label,count}], results[{id,path,filename,folder,folder_label,file_mtime,file_size,excerpt}], recent?}`. `q` is FTS5 syntax, and an empty `q` lists the newest first |
+| GET | `/api/search?q=&limit=50&offset=0&folder=&sort=newest` | `sort` is `newest` (default), `oldest` or `relevance` (falls back to `newest` without a query). Returns `{query, sort, total, all_total, folders[{path,label,count}], results[{id,path,filename,folder,folder_label,file_mtime,file_size,excerpt}], recent?}`. `q` is FTS5 syntax, and an empty `q` lists recent screenshots |
 | GET | `/api/image/{id}` · `/thumb` · `/boxes` | original image · 320×240 JPEG · `{boxes:[{text,x,y,w,h}]}` |
 | GET | `/api/open/{id}` · `/api/open-finder/{id}` | open in the default app · reveal in Finder |
 | POST | `/api/copy-image/{id}` | copy to the clipboard as PNG |

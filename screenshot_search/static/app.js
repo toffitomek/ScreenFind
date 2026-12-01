@@ -54,6 +54,14 @@ let totalAvailable = 0;
 let loadingMore = false;
 let isRecentMode = false;
 let folderFilter = localStorage.getItem('folderFilter') || '';   // '' = all folders
+const SORTS = [
+  { key: 'newest',    label: 'Newest',     tip: 'Newest screenshots first (by file date) — default' },
+  { key: 'oldest',    label: 'Oldest',     tip: 'Oldest screenshots first (by file date)' },
+  { key: 'relevance', label: 'Best match', tip: 'Screenshots that match your search best come first' },
+];
+let sortOrder = (() => { try { return localStorage.getItem('sortOrder') || 'newest'; } catch { return 'newest'; } })();
+if (!SORTS.some(s => s.key === sortOrder)) sortOrder = 'newest';
+let effectiveSort = sortOrder;   // what the server actually applied (no 'relevance' without a query)
 let folderOptions = [];                                          // [{path,label,count}] from last search
 
 // ── DOM refs ────────────────────────────────────────────────────────────────
@@ -122,7 +130,7 @@ function debounceSearch(query) {
 
 function searchUrl(offset) {
   const f = folderFilter ? `&folder=${encodeURIComponent(folderFilter)}` : '';
-  return `/api/search?q=${encodeURIComponent(currentTransformedQuery)}&limit=${PAGE_SIZE}&offset=${offset}${f}`;
+  return `/api/search?q=${encodeURIComponent(currentTransformedQuery)}&limit=${PAGE_SIZE}&offset=${offset}${f}&sort=${sortOrder}`;
 }
 
 // ── Folder filter ───────────────────────────────────────────────────────────
@@ -135,17 +143,45 @@ function renderFolderFilter(data) {
   if (folderFilter && !folderOptions.some(f => f.path === folderFilter)) {
     setFolderFilter('', false);
   }
-  if (folderOptions.length < 2) { folderFilterBar.hidden = true; return; }
   folderFilterBar.hidden = false;
   const btn = (path, label, count, tip) => `
-    <button class="ff-btn${folderFilter === path ? ' active' : ''}${count ? '' : ' empty'}" role="tab"
-            aria-selected="${folderFilter === path}" data-folder="${esc(path)}" data-tip="${esc(tip)}">
+    <button class="ff-btn${folderFilter === path ? ' active' : ''}${count ? '' : ' empty'}"
+            aria-pressed="${folderFilter === path}" data-folder="${esc(path)}" data-tip="${esc(tip)}">
       ${esc(label)}<span class="ff-count">${fmt(count)}</span>
     </button>`;
   const what = isRecentMode ? 'screenshots' : 'matches';
-  folderFilterBar.innerHTML = '<span class="ff-label">Folders</span>' +
+  const folders = folderOptions.length < 2 ? '' :
+    '<div class="ff-group"><span class="ff-label">Folders</span>' +
     btn('', 'All folders', data.all_total ?? 0, `Show ${what} from every folder (F)`) +
-    folderOptions.map(f => btn(f.path, f.label, f.count, `${f.path}<br>${fmt(f.count)} ${what}`)).join('');
+    folderOptions.map(f => btn(f.path, f.label, f.count, `${f.path}<br>${fmt(f.count)} ${what}`)).join('') +
+    '</div>';
+  folderFilterBar.innerHTML = folders + renderSortControl();
+}
+
+function renderSortControl() {
+  const items = SORTS.map(s => {
+    const off = s.key === 'relevance' && isRecentMode;
+    const active = effectiveSort === s.key;
+    const tip = off ? 'Type a search to sort by best match' : `${s.tip} (S)`;
+    return `<button class="sort-btn${active ? ' active' : ''}${off ? ' off' : ''}" role="radio"
+              aria-checked="${active}" data-sort="${s.key}" data-tip="${esc(tip)}">${s.label}</button>`;
+  }).join('');
+  return `<div class="sort-group"><span class="ff-label">Sort</span>
+            <div class="sort-seg" role="radiogroup" aria-label="Sort results">${items}</div></div>`;
+}
+
+function setSortOrder(key) {
+  if (!SORTS.some(s => s.key === key) || key === effectiveSort) return;
+  sortOrder = key;
+  try { localStorage.setItem('sortOrder', key); } catch {}
+  runSearch(searchInput.value);
+}
+
+function cycleSortOrder(delta) {
+  // Best match only makes sense with a query; skip it in the recent list.
+  const keys = SORTS.map(s => s.key).filter(k => !(k === 'relevance' && isRecentMode));
+  const i = keys.indexOf(effectiveSort);
+  setSortOrder(keys[((i < 0 ? 0 : i) + delta + keys.length) % keys.length]);
 }
 
 function setFolderFilter(path, rerun = true) {
@@ -163,7 +199,9 @@ function cycleFolderFilter(delta) {
 
 folderFilterBar.addEventListener('click', e => {
   const b = e.target.closest('.ff-btn');
-  if (b) setFolderFilter(b.dataset.folder);
+  if (b) { setFolderFilter(b.dataset.folder); return; }
+  const s = e.target.closest('.sort-btn');
+  if (s && !s.classList.contains('off')) setSortOrder(s.dataset.sort);
 });
 
 async function runSearch(query) {
@@ -191,6 +229,7 @@ async function runSearch(query) {
     totalAvailable = data.total || 0;
     nextOffset = (data.results || []).length;
     isRecentMode = data.recent === true;
+    effectiveSort = data.sort || 'newest';
     renderFolderFilter(data);
     renderResults(data.results || [], totalAvailable, data.recent === true);
   } catch (e) {
@@ -293,7 +332,7 @@ function buildCard(r, idx) {
 function updateResultsLabel() {
   const where = folderFilter ? ` in ${(folderOptions.find(f => f.path === folderFilter) || {}).label || 'folder'}` : '';
   if (isRecentMode) {
-    resultsLabel.textContent = `Most recent${where} · showing ${fmt(results.length)} of ${fmt(totalAvailable)}`;
+    resultsLabel.textContent = `${effectiveSort === 'oldest' ? 'Oldest' : 'Most recent'}${where} · showing ${fmt(results.length)} of ${fmt(totalAvailable)}`;
   } else {
     resultsLabel.textContent = `${fmt(totalAvailable)} result${totalAvailable !== 1 ? 's' : ''}${where} · showing ${fmt(results.length)}`;
   }
@@ -866,6 +905,9 @@ document.addEventListener('keydown', e => {
   if (e.key === '?') { helpOverlay.classList.toggle('open'); return; }
   if ((e.key === 'f' || e.key === 'F') && !inInput && !e.metaKey && !e.ctrlKey && !e.altKey) {
     e.preventDefault(); cycleFolderFilter(e.shiftKey ? -1 : 1); return;
+  }
+  if ((e.key === 's' || e.key === 'S') && !inInput && !e.metaKey && !e.ctrlKey && !e.altKey) {
+    e.preventDefault(); cycleSortOrder(e.shiftKey ? -1 : 1); return;
   }
 
   if (!inInput && e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey) {

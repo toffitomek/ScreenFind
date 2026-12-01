@@ -15,11 +15,11 @@
 
 ## Features
 
-- **Search by content** — type 3+ letters and matching screenshots appear instantly, newest first. Words are highlighted in the result list *and* inside the image.
+- **Search by content** — type 3+ letters and matching screenshots appear instantly, newest first, or sorted by **best match** with one click. Words are highlighted in the result list *and* inside the image.
 - **Several folders** — watch Desktop, Downloads, a Greenshot or OneDrive folder, with or without subfolders. Filter results by folder with one click.
 - **Automatic** — new screenshots are indexed within seconds. Runs quietly in the background and starts at login.
 - **Private** — Apple Vision OCR and a local SQLite index. No cloud, no accounts, no API keys.
-- **Keyboard-first** — `↑ ↓` to browse, `Enter` to open, `C` to copy the image, `F` to switch folder, `?` for all shortcuts.
+- **Keyboard-first** — `↑ ↓` to browse, `Enter` to open, `C` to copy the image, `F` to switch folder, `S` to change the sort order, `?` for all shortcuts.
 - **Browser address bar search** — type `ss invoice` in your address bar (one-time setup, see below).
 
 | Filter by folder | Manage folders |
@@ -127,6 +127,7 @@ Then type `ss` + space + your words in the address bar.
 ```bash
 alias screenfind="$HOME/.screenshot-search/venv/bin/screenshot-search"
 screenfind "invoice"                 # search from the terminal
+screenfind "invoice" --sort relevance   # best match first (also: newest, oldest)
 screenfind --stats                   # per-folder counts
 screenfind --reindex --folder PATH   # reindex one folder (add --full to re-OCR)
 ```

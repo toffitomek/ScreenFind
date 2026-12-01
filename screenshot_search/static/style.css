@@ -151,6 +151,23 @@ html, body {
 .ff-btn.active { background: var(--accent); border-color: var(--accent); color: var(--bg-page); }
 .ff-btn.active .ff-count { background: rgba(255,255,255,.22); color: inherit; }
 .ff-btn.empty:not(.active) { opacity: .55; }
+.ff-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+/* Sort control (right side of the filter bar) */
+.sort-group { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.sort-seg {
+  display: inline-flex; height: 34px; padding: 3px; gap: 2px;
+  border: 1px solid var(--border); border-radius: 999px; background: var(--bg-page);
+}
+.sort-btn {
+  border: 0; border-radius: 999px; padding: 0 13px; background: transparent;
+  color: var(--text-secondary); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer;
+  transition: background .12s, color .12s;
+}
+.sort-btn:hover:not(.active):not(.off) { color: var(--text-primary); background: var(--card-selected-bg); }
+.sort-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.sort-btn.active { background: var(--accent); color: var(--bg-page); }
+.sort-btn.off { opacity: .45; cursor: default; }
 
 /* Tooltip */
 #tooltip {

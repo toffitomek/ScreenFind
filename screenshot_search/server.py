@@ -172,10 +172,11 @@ async def api_search(
     limit: int = Query(default=50, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
     folder: str = Query(default=""),
+    sort: str = Query(default="newest", pattern="^(newest|oldest|relevance)$"),
 ):
     assert _indexer is not None
     try:
-        result = _indexer.search(q, limit=limit, offset=offset, folder=folder or None)
+        result = _indexer.search(q, limit=limit, offset=offset, folder=folder or None, sort=sort)
     except ValueError as exc:
         return JSONResponse(
             status_code=400,

@@ -685,14 +685,28 @@ class Indexer:
             for p in paths
         }
 
-    def search(self, query: str, limit: int = 50, offset: int = 0, folder: Optional[str] = None) -> dict:
-        """FTS search (or most-recent list when query is empty), newest first.
+    SORTS = ("newest", "oldest", "relevance")
+
+    def search(self, query: str, limit: int = 50, offset: int = 0, folder: Optional[str] = None,
+               sort: str = "newest") -> dict:
+        """FTS search (or most-recent list when query is empty).
+
+        `sort`: "newest" (default) or "oldest" by file modification time, or "relevance"
+        (best BM25 match first, newest first among equals). Relevance needs a query;
+        without one the list falls back to newest.
 
         `folder` limits results to one watched folder. The response always includes
         per-folder match counts for the *unfiltered* query, so the UI can show them
         on the folder filter buttons.
         """
         fts = bool(query.strip())
+        if sort not in self.SORTS or (sort == "relevance" and not fts):
+            sort = "newest"
+        order = {
+            "newest": "s.file_mtime DESC",
+            "oldest": "s.file_mtime ASC",
+            "relevance": "rank ASC, s.file_mtime DESC",
+        }[sort]
         base_from = (
             "FROM screenshots_fts JOIN screenshots s ON s.id = screenshots_fts.rowid "
             "WHERE screenshots_fts MATCH ? AND s.status = 'ok'"
@@ -715,7 +729,7 @@ class Indexer:
                     SELECT s.id, s.path, s.filename, s.relative_path, s.file_mtime, s.file_size,
                            s.folder, {excerpt}
                     {base_from}{folder_sql}
-                    ORDER BY s.file_mtime DESC
+                    ORDER BY {order}
                     LIMIT ? OFFSET ?
                     """,
                     [*base_args, *folder_args, limit, offset],
@@ -731,6 +745,7 @@ class Indexer:
         all_total = sum(counts.values())
         result = {
             "query": query,
+            "sort": sort,
             "total": counts.get(folder, 0) if folder else all_total,
             "all_total": all_total,
             "folders": [

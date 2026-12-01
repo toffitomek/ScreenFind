@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.3.0] — 2026-12-01
+
+### Added
+- **Sort order** buttons next to the folder filter: **Newest** (default), **Oldest** and **Best match** (FTS5 BM25 relevance, newest first among equals). `S` / `⇧S` cycles; the choice is remembered. Best match is greyed out until you type a search.
+- `sort` parameter on `/api/search` and `--sort newest|oldest|relevance` on the CLI.
+
+### Changed
+- The filter bar is now always shown (it holds the sort control); the folder buttons still appear only with two or more watched folders.
+
 ## [1.2.1] — 2026-11-26
 
 First public release.
